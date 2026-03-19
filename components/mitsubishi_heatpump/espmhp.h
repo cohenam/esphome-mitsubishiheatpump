@@ -152,12 +152,12 @@ class MitsubishiHeatPump : public esphome::PollingComponent, public esphome::cli
         esphome::ESPPreferenceObject heat_storage;
         esphome::ESPPreferenceObject auto_storage;
 
-        esphome::optional<float> cool_setpoint;
-        esphome::optional<float> heat_setpoint;
-        esphome::optional<float> auto_setpoint;
+        std::optional<float> cool_setpoint;
+        std::optional<float> heat_setpoint;
+        std::optional<float> auto_setpoint;
 
         static void save(float value, esphome::ESPPreferenceObject& storage);
-        static esphome::optional<float> load(esphome::ESPPreferenceObject& storage);
+        static std::optional<float> load(esphome::ESPPreferenceObject& storage);
 
         esphome::select::Select *vertical_vane_select_ =
             nullptr;  // Select to store manual position of vertical swing
@@ -188,7 +188,7 @@ class MitsubishiHeatPump : public esphome::PollingComponent, public esphome::cli
         esphome::climate::ClimateAction last_action_{};
         float last_target_temperature_{NAN};
         float last_current_temperature_{NAN};
-        esphome::optional<esphome::climate::ClimateFanMode> last_fan_mode_{};
+        std::optional<esphome::climate::ClimateFanMode> last_fan_mode_{};
         esphome::climate::ClimateSwingMode last_swing_mode_{};
 
         std::optional<std::chrono::duration<long long, std::ratio<60>>> remote_operating_timeout_;
