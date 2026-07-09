@@ -79,13 +79,7 @@ void MitsubishiHeatPump::banner() {
 
 void MitsubishiHeatPump::update() {
     // This will be called every "update_interval" milliseconds.
-    //this->dump_config();
     this->hp->sync();
-#ifndef USE_CALLBACKS
-    this->hpSettingsChanged();
-    heatpumpStatus currentStatus = hp->getStatus();
-    this->hpStatusChanged(currentStatus);
-#endif
     this->enforce_remote_temperature_sensor_timeout();
 }
 
