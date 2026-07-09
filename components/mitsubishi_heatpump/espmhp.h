@@ -11,9 +11,11 @@
  * License: BSD
  *
  * Requirements:
- * - https://github.com/SwiCago/HeatPump
- * - ESPHome 1.19.1 or greater
+ * - https://github.com/cohenam/HeatPump
+ * - ESPHome 2026.2 or greater
  */
+
+#pragma once
 
 #define USE_CALLBACKS
 
@@ -25,12 +27,9 @@
 
 #include "HeatPump.h"
 
-#ifndef ESPMHP_H
-#define ESPMHP_H
+static constexpr const char* TAG = "MitsubishiHeatPump"; // Logging tag
 
-static const char* TAG = "MitsubishiHeatPump"; // Logging tag
-
-static const char* ESPMHP_VERSION = "2.5.0";
+static constexpr const char* ESPMHP_VERSION = "2.5.0";
 
 /* If polling interval is greater than 9 seconds, the HeatPump
 library reconnects, but doesn't then follow up with our data request.*/
@@ -176,6 +175,9 @@ class MitsubishiHeatPump : public esphome::PollingComponent, public esphome::cli
         // Only publish state if it has actually changed
         void publish_state_if_changed();
 
+        // Refresh the last_* change-tracking snapshot and publish
+        void update_snapshot_and_publish_();
+
         // Retrieve the HardwareSerial pointer from friend and subclasses.
         HardwareSerial *hw_serial_;
         int baud_ = 0;
@@ -197,5 +199,3 @@ class MitsubishiHeatPump : public esphome::PollingComponent, public esphome::cli
         std::optional<std::chrono::time_point<std::chrono::steady_clock>> last_remote_temperature_sensor_update_;
         std::optional<std::chrono::time_point<std::chrono::steady_clock>> last_ping_request_;
 };
-
-#endif

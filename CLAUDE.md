@@ -46,10 +46,10 @@ external_components:
 ### Component Structure
 ```
 components/mitsubishi_heatpump/
-├── __init__.py              # ESPHome config schema and C++ code generation
-├── climate.py               # Climate platform config and UART setup
+├── __init__.py              # Empty (package marker only)
+├── climate.py               # ESPHome config schema, codegen, and UART setup
 ├── espmhp.h                 # MitsubishiHeatPump class header
-├── espmhp.cpp               # Main implementation (801 lines)
+├── espmhp.cpp               # Main implementation (~830 lines)
 └── mitsubishi_ac_select.h   # Vane position select component
 ```
 
@@ -70,7 +70,7 @@ components/mitsubishi_heatpump/
 
 ### External Dependency
 
-SwiCago/HeatPump Arduino library (commit `5d1e146771d2f458907a855bf9d5d4b9bf5ff033`)
+cohenam/HeatPump Arduino library (mirror of SwiCago/HeatPump, commit `dc898d5ca9579ee50e74a9e334d1a6202aeb0fe8`)
 - Handles serial protocol with Mitsubishi units via CN105 connector
 - Automatically pulled by ESPHome external_components
 
@@ -98,4 +98,9 @@ Fan modes → HeatPump: `DIFFUSE`→QUIET, `LOW`→1, `MEDIUM`→2, `MIDDLE`→3
 
 ## Temperature Persistence
 
-Mode-specific setpoints stored via ESPHome preferences (`cool_storage`, `heat_storage`, `auto_storage`) - encoded as steps from MIN_TEMPERATURE (16°C) using TEMPERATURE_STEP (0.5°C).
+Mode-specific setpoints stored via ESPHome entity preferences (`cool_storage`, `heat_storage`, `auto_storage`, keys `make_entity_preference<uint8_t>(1..3)`) - encoded as steps from MIN_TEMPERATURE (16°C) using TEMPERATURE_STEP (0.5°C). Note: the July 2026 migration from `get_object_id_hash()`-based keys reset stored setpoints once; they repopulate on first use of each mode.
+
+## Future Work
+
+- **Migrate to the native `mitsubishi_cn105` component** (in ESPHome core since 2026.4.0) once vane position selects land upstream — track esphome/esphome#16723 (vertical vane select), #16727, #16737. Until then this fork is required for the vane select entities, per-mode setpoint persistence, and 0.5°C setpoint steps used by the fleet.
+- Namespace migration (`esphome::mitsubishi_heatpump` instead of global namespace) — deferred; touches climate.py codegen (`cg.global_ns`) as well as both headers.

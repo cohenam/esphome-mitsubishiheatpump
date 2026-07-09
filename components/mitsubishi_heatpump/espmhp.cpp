@@ -79,13 +79,7 @@ void MitsubishiHeatPump::banner() {
 
 void MitsubishiHeatPump::update() {
     // This will be called every "update_interval" milliseconds.
-    //this->dump_config();
     this->hp->sync();
-#ifndef USE_CALLBACKS
-    this->hpSettingsChanged();
-    heatpumpStatus currentStatus = hp->getStatus();
-    this->hpStatusChanged(currentStatus);
-#endif
     this->enforce_remote_temperature_sensor_timeout();
 }
 
@@ -198,7 +192,7 @@ void MitsubishiHeatPump::on_vertical_swing_change(const std::string &swing) {
         hp->setVaneSetting("5");
         updated = true;
     } else {
-        ESP_LOGW(TAG, "Invalid vertical vane position %s", swing);
+        ESP_LOGW(TAG, "Invalid vertical vane position %s", swing.c_str());
     }
 
     ESP_LOGD(TAG, "Vertical vane - Was HeatPump updated? %s", YESNO(updated));
@@ -233,7 +227,7 @@ void MitsubishiHeatPump::on_horizontal_swing_change(const std::string &swing) {
         hp->setWideVaneSetting(">>");
         updated = true;
     } else {
-        ESP_LOGW(TAG, "Invalid horizontal vane position %s", swing);
+        ESP_LOGW(TAG, "Invalid horizontal vane position %s", swing.c_str());
     }
 
     ESP_LOGD(TAG, "Horizontal vane - Was HeatPump updated? %s", YESNO(updated));
@@ -274,68 +268,57 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
             std::chrono::steady_clock::now();
     }
 
-    switch (this->mode) {
-        case climate::CLIMATE_MODE_COOL:
-            hp->setModeSetting("COOL");
-            hp->setPowerSetting("ON");
-
-            if (has_mode){
+    if (has_mode) {
+        switch (this->mode) {
+            case climate::CLIMATE_MODE_COOL:
+                hp->setModeSetting("COOL");
+                hp->setPowerSetting("ON");
                 if (cool_setpoint.has_value() && !has_temp) {
                     hp->setTemperature(cool_setpoint.value());
                     this->target_temperature = cool_setpoint.value();
                 }
                 this->action = climate::CLIMATE_ACTION_IDLE;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_HEAT:
-            hp->setModeSetting("HEAT");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_HEAT:
+                hp->setModeSetting("HEAT");
+                hp->setPowerSetting("ON");
                 if (heat_setpoint.has_value() && !has_temp) {
                     hp->setTemperature(heat_setpoint.value());
                     this->target_temperature = heat_setpoint.value();
                 }
                 this->action = climate::CLIMATE_ACTION_IDLE;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_DRY:
-            hp->setModeSetting("DRY");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_DRY:
+                hp->setModeSetting("DRY");
+                hp->setPowerSetting("ON");
                 this->action = climate::CLIMATE_ACTION_DRYING;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_HEAT_COOL:
-            hp->setModeSetting("AUTO");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_HEAT_COOL:
+                hp->setModeSetting("AUTO");
+                hp->setPowerSetting("ON");
                 if (auto_setpoint.has_value() && !has_temp) {
                     hp->setTemperature(auto_setpoint.value());
                     this->target_temperature = auto_setpoint.value();
                 }
                 this->action = climate::CLIMATE_ACTION_IDLE;
-            }
-            updated = true;
-            break;
-        case climate::CLIMATE_MODE_FAN_ONLY:
-            hp->setModeSetting("FAN");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                updated = true;
+                break;
+            case climate::CLIMATE_MODE_FAN_ONLY:
+                hp->setModeSetting("FAN");
+                hp->setPowerSetting("ON");
                 this->action = climate::CLIMATE_ACTION_FAN;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_OFF:
-        default:
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_OFF:
+            default:
                 hp->setPowerSetting("OFF");
                 this->action = climate::CLIMATE_ACTION_OFF;
                 updated = true;
-            }
-            break;
+                break;
+        }
     }
 
     if (has_temp){
@@ -356,6 +339,8 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
         switch(*call.get_fan_mode()) {
             case climate::CLIMATE_FAN_OFF:
                 hp->setPowerSetting("OFF");
+                this->mode = climate::CLIMATE_MODE_OFF;
+                this->action = climate::CLIMATE_ACTION_OFF;
                 updated = true;
                 break;
             case climate::CLIMATE_FAN_DIFFUSE:
@@ -423,8 +408,10 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
     }
     ESP_LOGD(TAG, "control - Was HeatPump updated? %s", YESNO(updated));
 
-    // send the update back to esphome:
-    this->publish_state();
+    // send the update back to esphome (always publish user-initiated
+    // changes, and keep the change-tracking snapshot in sync so the next
+    // callback doesn't see a phantom diff):
+    this->update_snapshot_and_publish_();
     // and the heat pump:
     hp->update();
 }
@@ -432,16 +419,17 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
 void MitsubishiHeatPump::hpSettingsChanged() {
     heatpumpSettings currentSettings = hp->getSettings();
 
-    if (currentSettings.power == NULL) {
+    if (currentSettings.power == NULL || currentSettings.mode == NULL ||
+        currentSettings.fan == NULL || currentSettings.vane == NULL ||
+        currentSettings.wideVane == NULL) {
         /*
-         * We should always get a valid pointer here once the HeatPump
+         * We should always get valid pointers here once the HeatPump
          * component fully initializes. If HeatPump hasn't read the settings
          * from the unit yet (hp->connect() doesn't do this, sadly), we'll need
          * to punt on the update. Likely not an issue when run in callback
          * mode, but that isn't working right yet.
          */
         ESP_LOGW(TAG, "Waiting for HeatPump to read the settings the first time.");
-        esphome::delay(10);
         return;
     }
 
@@ -491,7 +479,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
         this->action = climate::CLIMATE_ACTION_OFF;
     }
 
-    ESP_LOGI(TAG, "Climate mode is: %i", this->mode);
+    ESP_LOGD(TAG, "Climate mode is: %i", this->mode);
 
     /*
      * ******* HANDLE FAN CHANGES ********
@@ -511,7 +499,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
     } else { //case "AUTO" or default:
         this->fan_mode = climate::CLIMATE_FAN_AUTO;
     }
-    ESP_LOGI(TAG, "Fan mode is: %i", this->fan_mode.value_or(static_cast<esphome::climate::ClimateFanMode>(-1)));
+    ESP_LOGD(TAG, "Fan mode is: %i", this->fan_mode.value_or(static_cast<esphome::climate::ClimateFanMode>(-1)));
 
     /* ******** HANDLE MITSUBISHI VANE CHANGES ********
      * const char* VANE_MAP[7]        = {"AUTO", "1", "2", "3", "4", "5", "SWING"};
@@ -526,7 +514,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
     } else {
         this->swing_mode = climate::CLIMATE_SWING_OFF;
     }
-    ESP_LOGI(TAG, "Swing mode is: %i", this->swing_mode);
+    ESP_LOGD(TAG, "Swing mode is: %i", this->swing_mode);
     if (strcmp(currentSettings.vane, "SWING") == 0) {
         this->update_swing_vertical("swing");
     } else if (strcmp(currentSettings.vane, "AUTO") == 0) {
@@ -543,7 +531,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
         this->update_swing_vertical("down");
     }
 
-    ESP_LOGI(TAG, "Vertical vane mode is: %s", currentSettings.vane);
+    ESP_LOGD(TAG, "Vertical vane mode is: %s", currentSettings.vane);
 
     if (strcmp(currentSettings.wideVane, "SWING") == 0) {
         this->update_swing_horizontal("swing");
@@ -561,13 +549,13 @@ void MitsubishiHeatPump::hpSettingsChanged() {
         this->update_swing_horizontal("right");
     }
 
-    ESP_LOGI(TAG, "Horizontal vane mode is: %s", currentSettings.wideVane);
+    ESP_LOGD(TAG, "Horizontal vane mode is: %s", currentSettings.wideVane);
 
     /*
      * ******** HANDLE TARGET TEMPERATURE CHANGES ********
      */
     this->target_temperature = currentSettings.temperature;
-    ESP_LOGI(TAG, "Target temp is: %f", this->target_temperature);
+    ESP_LOGD(TAG, "Target temp is: %f", this->target_temperature);
 
     /*
      * ******** Publish state back to ESPHome. ********
@@ -697,11 +685,23 @@ void MitsubishiHeatPump::setup() {
         return;
     }
 
+    // Create and load the mode-specific setpoint preferences BEFORE
+    // connecting: settings callbacks fired during connect()/sync() call
+    // save() on these, and loading after connect would clobber the live
+    // setpoints the callbacks just set from unit data.
+    cool_storage = this->make_entity_preference<uint8_t>(1);
+    heat_storage = this->make_entity_preference<uint8_t>(2);
+    auto_storage = this->make_entity_preference<uint8_t>(3);
+    cool_setpoint = load(cool_storage);
+    heat_setpoint = load(heat_storage);
+    auto_setpoint = load(auto_storage);
+
     ESP_LOGCONFIG(TAG, "Initializing new HeatPump object.");
     this->hp = new HeatPump();
     this->current_temperature = NAN;
     this->target_temperature = NAN;
-    this->fan_mode = climate::CLIMATE_FAN_OFF;
+    // fan_mode is left unset until the first settings callback reports the
+    // real value; CLIMATE_FAN_OFF isn't in the supported fan modes.
     this->swing_mode = climate::CLIMATE_SWING_OFF;
     this->vertical_swing_state_ = "auto";
     this->horizontal_swing_state_ = "auto";
@@ -741,17 +741,6 @@ void MitsubishiHeatPump::setup() {
         this->mark_failed();
     }
 
-    // create various setpoint persistence:
-    cool_storage = global_preferences->make_preference<uint8_t>(this->get_object_id_hash() + 1);
-    heat_storage = global_preferences->make_preference<uint8_t>(this->get_object_id_hash() + 2);
-    auto_storage = global_preferences->make_preference<uint8_t>(this->get_object_id_hash() + 3);
-
-    // load values from storage:
-    cool_setpoint = load(cool_storage);
-    heat_setpoint = load(heat_storage);
-    auto_setpoint = load(auto_storage);
-
-    this->dump_config();
 }
 
 /**
@@ -760,7 +749,11 @@ void MitsubishiHeatPump::setup() {
  * TEMPERATURE_STEPs from MIN_TEMPERATURE.
  **/
 void MitsubishiHeatPump::save(float value, ESPPreferenceObject& storage) {
-    uint8_t steps = (value - ESPMHP_MIN_TEMPERATURE) / ESPMHP_TEMPERATURE_STEP;
+    if (std::isnan(value)) {
+        return;
+    }
+    value = esphome::clamp<float>(value, ESPMHP_MIN_TEMPERATURE, ESPMHP_MAX_TEMPERATURE);
+    uint8_t steps = static_cast<uint8_t>((value - ESPMHP_MIN_TEMPERATURE) / ESPMHP_TEMPERATURE_STEP);
     storage.save(&steps);
 }
 
@@ -773,18 +766,18 @@ optional<float> MitsubishiHeatPump::load(ESPPreferenceObject& storage) {
 }
 
 void MitsubishiHeatPump::dump_config() {
-    this->banner();
-    ESP_LOGI(TAG, "  Supports HEAT: %s", YESNO(true));
-    ESP_LOGI(TAG, "  Supports COOL: %s", YESNO(true));
-    ESP_LOGI(TAG, "  Supports AWAY mode: %s", YESNO(false));
-    ESP_LOGI(TAG, "  Saved heat: %.1f", heat_setpoint.value_or(-1));
-    ESP_LOGI(TAG, "  Saved cool: %.1f", cool_setpoint.value_or(-1));
-    ESP_LOGI(TAG, "  Saved auto: %.1f", auto_setpoint.value_or(-1));
+    ESP_LOGCONFIG(TAG, "MitsubishiHeatPump v%s", ESPMHP_VERSION);
+    ESP_LOGCONFIG(TAG, "  Baud: %d  RX pin: %d  TX pin: %d",
+            this->baud_, this->rx_pin_, this->tx_pin_);
+    ESP_LOGCONFIG(TAG, "  Saved setpoints: heat=%.1f cool=%.1f auto=%.1f",
+            heat_setpoint.value_or(NAN),
+            cool_setpoint.value_or(NAN),
+            auto_setpoint.value_or(NAN));
+    LOG_CLIMATE("", "MitsubishiHeatPump Climate", this);
 }
 
 void MitsubishiHeatPump::dump_state() {
     LOG_CLIMATE("", "MitsubishiHeatPump Climate", this);
-    ESP_LOGI(TAG, "HELLO");
 }
 
 void MitsubishiHeatPump::publish_state_if_changed() {
@@ -808,16 +801,19 @@ void MitsubishiHeatPump::publish_state_if_changed() {
     }
 
     if (changed) {
-        // Update tracking state
-        last_mode_ = this->mode;
-        last_action_ = this->action;
-        last_fan_mode_ = this->fan_mode;
-        last_swing_mode_ = this->swing_mode;
-        last_target_temperature_ = this->target_temperature;
-        last_current_temperature_ = this->current_temperature;
-
-        this->publish_state();
+        this->update_snapshot_and_publish_();
     }
+}
+
+void MitsubishiHeatPump::update_snapshot_and_publish_() {
+    last_mode_ = this->mode;
+    last_action_ = this->action;
+    last_fan_mode_ = this->fan_mode;
+    last_swing_mode_ = this->swing_mode;
+    last_target_temperature_ = this->target_temperature;
+    last_current_temperature_ = this->current_temperature;
+
+    this->publish_state();
 }
 
 void MitsubishiHeatPump::log_packet(byte* packet, unsigned int length, char* packetDirection) {
@@ -829,7 +825,7 @@ void MitsubishiHeatPump::log_packet(byte* packet, unsigned int length, char* pac
     size_t pos = 0;
     size_t max_bytes = (length < MAX_PACKET_LEN) ? length : MAX_PACKET_LEN;
     for (size_t i = 0; i < max_bytes; i++) {
-        pos += sprintf(packetHex + pos, "%02X ", packet[i]);
+        pos += snprintf(packetHex + pos, sizeof(packetHex) - pos, "%02X ", packet[i]);
     }
     if (pos > 0) {
         packetHex[pos - 1] = '\0';  // Remove trailing space
