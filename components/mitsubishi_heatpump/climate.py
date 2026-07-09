@@ -154,6 +154,6 @@ async def to_code(config):
     await climate.register_climate(var, config)
     cg.add_library(
         name="HeatPump",
-        repository="https://github.com/cohenam/HeatPump#5d1e146771d2f458907a855bf9d5d4b9bf5ff033",
+        repository="https://github.com/cohenam/HeatPump#dc898d5ca9579ee50e74a9e334d1a6202aeb0fe8",
         version=None, # this appears to be ignored?
     )
