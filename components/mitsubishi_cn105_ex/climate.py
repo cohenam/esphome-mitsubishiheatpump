@@ -2,6 +2,12 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import climate, select, uart
 from esphome.components.climate import validate_climate_swing_mode
+
+# Importing the native platform module (rather than re-declaring its class)
+# also runs its @automation.register_action decorators, so the
+# climate.mitsubishi_cn105.set/clear_remote_temperature actions work with
+# this platform's entities too.
+from esphome.components.mitsubishi_cn105.climate import MitsubishiCN105Climate
 from esphome.const import (
     CONF_ID,
     CONF_SUPPORTED_SWING_MODES,
@@ -36,14 +42,6 @@ HORIZONTAL_VANE_OPTIONS = [
     "right_center",
     "right",
 ]
-
-mitsubishi_cn105_ns = cg.esphome_ns.namespace("mitsubishi_cn105")
-MitsubishiCN105Climate = mitsubishi_cn105_ns.class_(
-    "MitsubishiCN105Climate",
-    climate.Climate,
-    cg.Component,
-    uart.UARTDevice,
-)
 
 ns = cg.esphome_ns.namespace("mitsubishi_cn105_ex")
 MitsubishiCN105ExClimate = ns.class_("MitsubishiCN105ExClimate", MitsubishiCN105Climate)
