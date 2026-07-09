@@ -274,68 +274,57 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
             std::chrono::steady_clock::now();
     }
 
-    switch (this->mode) {
-        case climate::CLIMATE_MODE_COOL:
-            hp->setModeSetting("COOL");
-            hp->setPowerSetting("ON");
-
-            if (has_mode){
+    if (has_mode) {
+        switch (this->mode) {
+            case climate::CLIMATE_MODE_COOL:
+                hp->setModeSetting("COOL");
+                hp->setPowerSetting("ON");
                 if (cool_setpoint.has_value() && !has_temp) {
                     hp->setTemperature(cool_setpoint.value());
                     this->target_temperature = cool_setpoint.value();
                 }
                 this->action = climate::CLIMATE_ACTION_IDLE;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_HEAT:
-            hp->setModeSetting("HEAT");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_HEAT:
+                hp->setModeSetting("HEAT");
+                hp->setPowerSetting("ON");
                 if (heat_setpoint.has_value() && !has_temp) {
                     hp->setTemperature(heat_setpoint.value());
                     this->target_temperature = heat_setpoint.value();
                 }
                 this->action = climate::CLIMATE_ACTION_IDLE;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_DRY:
-            hp->setModeSetting("DRY");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_DRY:
+                hp->setModeSetting("DRY");
+                hp->setPowerSetting("ON");
                 this->action = climate::CLIMATE_ACTION_DRYING;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_HEAT_COOL:
-            hp->setModeSetting("AUTO");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_HEAT_COOL:
+                hp->setModeSetting("AUTO");
+                hp->setPowerSetting("ON");
                 if (auto_setpoint.has_value() && !has_temp) {
                     hp->setTemperature(auto_setpoint.value());
                     this->target_temperature = auto_setpoint.value();
                 }
                 this->action = climate::CLIMATE_ACTION_IDLE;
-            }
-            updated = true;
-            break;
-        case climate::CLIMATE_MODE_FAN_ONLY:
-            hp->setModeSetting("FAN");
-            hp->setPowerSetting("ON");
-            if (has_mode){
+                updated = true;
+                break;
+            case climate::CLIMATE_MODE_FAN_ONLY:
+                hp->setModeSetting("FAN");
+                hp->setPowerSetting("ON");
                 this->action = climate::CLIMATE_ACTION_FAN;
                 updated = true;
-            }
-            break;
-        case climate::CLIMATE_MODE_OFF:
-        default:
-            if (has_mode){
+                break;
+            case climate::CLIMATE_MODE_OFF:
+            default:
                 hp->setPowerSetting("OFF");
                 this->action = climate::CLIMATE_ACTION_OFF;
                 updated = true;
-            }
-            break;
+                break;
+        }
     }
 
     if (has_temp){
@@ -356,6 +345,8 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
         switch(*call.get_fan_mode()) {
             case climate::CLIMATE_FAN_OFF:
                 hp->setPowerSetting("OFF");
+                this->mode = climate::CLIMATE_MODE_OFF;
+                this->action = climate::CLIMATE_ACTION_OFF;
                 updated = true;
                 break;
             case climate::CLIMATE_FAN_DIFFUSE:
@@ -713,7 +704,8 @@ void MitsubishiHeatPump::setup() {
     this->hp = new HeatPump();
     this->current_temperature = NAN;
     this->target_temperature = NAN;
-    this->fan_mode = climate::CLIMATE_FAN_OFF;
+    // fan_mode is left unset until the first settings callback reports the
+    // real value; CLIMATE_FAN_OFF isn't in the supported fan modes.
     this->swing_mode = climate::CLIMATE_SWING_OFF;
     this->vertical_swing_state_ = "auto";
     this->horizontal_swing_state_ = "auto";
