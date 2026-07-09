@@ -2,8 +2,8 @@
 
 Thin extension of ESPHome's **native** [`mitsubishi_cn105`](https://esphome.io/components/climate/mitsubishi_cn105.html)
 climate component (in ESPHome core since 2026.4.0). No SwiCago/HeatPump
-library, no protocol code of its own — it subclasses the native component and
-adds the features it doesn't expose yet:
+library — it subclasses the native component and adds the features it
+doesn't expose yet:
 
 - **Vertical + horizontal vane position selects** (7 positions each, same
   option strings as the legacy `mitsubishi_heatpump` component, so existing
@@ -15,6 +15,15 @@ adds the features it doesn't expose yet:
 - **0.5 °C setpoint steps** (note: whether half degrees survive on the wire
   depends on the unit; the native protocol auto-detects the temperature
   encoding and silently rounds on units that only support whole degrees)
+- **`hvac_action`** (heating/cooling/idle in HA), derived from the compressor
+  operating flag like the legacy component
+
+The upstream driver never requests the CN105 status packet (`0x06`) that
+carries the operating flag and offers no hook to add it, so this repo ships
+a vendored copy of `mitsubishi_cn105` (verbatim from ESPHome 2026.6.5 plus a
+minimal patch — see [`../mitsubishi_cn105/UPSTREAM.md`](../mitsubishi_cn105/UPSTREAM.md))
+that shadows the core component when this repo is used via
+`external_components`.
 
 Requires **ESPHome 2026.6.0 or greater** (the native component gained
 swing/vane support in 2026.6.0).

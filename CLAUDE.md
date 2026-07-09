@@ -100,7 +100,11 @@ Fan modes → HeatPump: `DIFFUSE`→QUIET, `LOW`→1, `MEDIUM`→2, `MIDDLE`→3
 
 Mode-specific setpoints stored via ESPHome entity preferences (`cool_storage`, `heat_storage`, `auto_storage`, keys `make_entity_preference<uint8_t>(1..3)`) - encoded as steps from MIN_TEMPERATURE (16°C) using TEMPERATURE_STEP (0.5°C). Note: the July 2026 migration from `get_object_id_hash()`-based keys reset stored setpoints once; they repopulate on first use of each mode.
 
+## Vendored mitsubishi_cn105
+
+`components/mitsubishi_cn105/` is a verbatim copy of ESPHome core's component at tag **2026.6.5** plus a minimal patch that polls/parses the CN105 `0x06` operating packet (the upstream driver has no extension point for it). It shadows the core component so `mitsubishi_cn105_ex` can report `hvac_action`. On ESPHome upgrades, re-fetch and re-apply per `components/mitsubishi_cn105/UPSTREAM.md`.
+
 ## Future Work
 
-- **Migrate to the native `mitsubishi_cn105` component** (in ESPHome core since 2026.4.0) once vane position selects land upstream — track esphome/esphome#16723 (vertical vane select), #16727, #16737. Until then this fork is required for the vane select entities, per-mode setpoint persistence, and 0.5°C setpoint steps used by the fleet.
+- **Migrate to the native `mitsubishi_cn105` component** (in ESPHome core since 2026.4.0) once vane position selects land upstream — track esphome/esphome#16723 (vertical vane select), #16727, #16737. Until then this fork is required for the vane select entities, per-mode setpoint persistence, 0.5°C setpoint steps, and `hvac_action` used by the fleet. For `hvac_action` specifically, upstream would also need operating-status support (none planned as of July 2026; the hub refactor esphome/esphome#16987 is the likely vehicle).
 - Namespace migration (`esphome::mitsubishi_heatpump` instead of global namespace) — deferred; touches climate.py codegen (`cg.global_ns`) as well as both headers.

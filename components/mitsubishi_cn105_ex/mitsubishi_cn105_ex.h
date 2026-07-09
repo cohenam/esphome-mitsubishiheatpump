@@ -6,9 +6,13 @@
  *   - vertical + horizontal vane position select entities (7 positions each)
  *   - per-mode (cool/heat/auto) setpoint persistence
  *   - 0.5 degC visual setpoint step
+ *   - hvac_action (heating/cooling/idle) from the compressor operating flag
  *
  * No protocol code of its own: everything rides the native component's
- * public/protected API. Requires ESPHome 2026.6.0 or greater.
+ * public/protected API. hvac_action needs the fork's vendored copy of
+ * mitsubishi_cn105 (see ../mitsubishi_cn105/UPSTREAM.md), which polls the
+ * 0x06 operating packet the upstream driver skips. Requires ESPHome
+ * 2026.6.0 or greater.
  *
  * License: BSD
  */
@@ -61,6 +65,7 @@ class MitsubishiCN105ExClimate : public mitsubishi_cn105::MitsubishiCN105Climate
 
  protected:
   void sync_vane_selects_();
+  void sync_action_();
   void persist_setpoint_if_changed_();
   std::optional<float> *setpoint_for_mode_(HpMode mode);
   ESPPreferenceObject *storage_for_mode_(HpMode mode);

@@ -60,12 +60,14 @@ void MitsubishiCN105ExClimate::setup() {
 void MitsubishiCN105ExClimate::loop() {
   MitsubishiCN105Climate::loop();
   this->sync_vane_selects_();
+  this->sync_action_();
   this->persist_setpoint_if_changed_();
 }
 
 climate::ClimateTraits MitsubishiCN105ExClimate::traits() {
   auto traits = MitsubishiCN105Climate::traits();
   traits.set_visual_temperature_step(TEMPERATURE_STEP);
+  traits.add_feature_flags(climate::CLIMATE_SUPPORTS_ACTION);
   return traits;
 }
 
@@ -133,6 +135,45 @@ void MitsubishiCN105ExClimate::sync_vane_selects_() {
       this->last_published_wide_vane_ = status.wide_vane_mode;
       this->horizontal_vane_select_->publish_state(*index);
     }
+  }
+}
+
+// Same mode+operating -> action mapping as the legacy component; the
+// operating flag comes from the vendored driver's 0x06 status packet.
+void MitsubishiCN105ExClimate::sync_action_() {
+  const bool operating = this->hp_.status().operating;
+
+  climate::ClimateAction action;
+  switch (this->mode) {
+    case climate::CLIMATE_MODE_HEAT:
+      action = operating ? climate::CLIMATE_ACTION_HEATING : climate::CLIMATE_ACTION_IDLE;
+      break;
+    case climate::CLIMATE_MODE_COOL:
+      action = operating ? climate::CLIMATE_ACTION_COOLING : climate::CLIMATE_ACTION_IDLE;
+      break;
+    case climate::CLIMATE_MODE_HEAT_COOL:
+      action = climate::CLIMATE_ACTION_IDLE;
+      if (operating) {
+        if (this->current_temperature > this->target_temperature) {
+          action = climate::CLIMATE_ACTION_COOLING;
+        } else if (this->current_temperature < this->target_temperature) {
+          action = climate::CLIMATE_ACTION_HEATING;
+        }
+      }
+      break;
+    case climate::CLIMATE_MODE_DRY:
+      action = operating ? climate::CLIMATE_ACTION_DRYING : climate::CLIMATE_ACTION_IDLE;
+      break;
+    case climate::CLIMATE_MODE_FAN_ONLY:
+      action = climate::CLIMATE_ACTION_FAN;
+      break;
+    default:
+      action = climate::CLIMATE_ACTION_OFF;
+  }
+
+  if (action != this->action) {
+    this->action = action;
+    this->publish_state();
   }
 }
 
