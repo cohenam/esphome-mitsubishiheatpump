@@ -485,7 +485,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
         this->action = climate::CLIMATE_ACTION_OFF;
     }
 
-    ESP_LOGI(TAG, "Climate mode is: %i", this->mode);
+    ESP_LOGD(TAG, "Climate mode is: %i", this->mode);
 
     /*
      * ******* HANDLE FAN CHANGES ********
@@ -505,7 +505,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
     } else { //case "AUTO" or default:
         this->fan_mode = climate::CLIMATE_FAN_AUTO;
     }
-    ESP_LOGI(TAG, "Fan mode is: %i", this->fan_mode.value_or(static_cast<esphome::climate::ClimateFanMode>(-1)));
+    ESP_LOGD(TAG, "Fan mode is: %i", this->fan_mode.value_or(static_cast<esphome::climate::ClimateFanMode>(-1)));
 
     /* ******** HANDLE MITSUBISHI VANE CHANGES ********
      * const char* VANE_MAP[7]        = {"AUTO", "1", "2", "3", "4", "5", "SWING"};
@@ -520,7 +520,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
     } else {
         this->swing_mode = climate::CLIMATE_SWING_OFF;
     }
-    ESP_LOGI(TAG, "Swing mode is: %i", this->swing_mode);
+    ESP_LOGD(TAG, "Swing mode is: %i", this->swing_mode);
     if (strcmp(currentSettings.vane, "SWING") == 0) {
         this->update_swing_vertical("swing");
     } else if (strcmp(currentSettings.vane, "AUTO") == 0) {
@@ -537,7 +537,7 @@ void MitsubishiHeatPump::hpSettingsChanged() {
         this->update_swing_vertical("down");
     }
 
-    ESP_LOGI(TAG, "Vertical vane mode is: %s", currentSettings.vane);
+    ESP_LOGD(TAG, "Vertical vane mode is: %s", currentSettings.vane);
 
     if (strcmp(currentSettings.wideVane, "SWING") == 0) {
         this->update_swing_horizontal("swing");
@@ -555,13 +555,13 @@ void MitsubishiHeatPump::hpSettingsChanged() {
         this->update_swing_horizontal("right");
     }
 
-    ESP_LOGI(TAG, "Horizontal vane mode is: %s", currentSettings.wideVane);
+    ESP_LOGD(TAG, "Horizontal vane mode is: %s", currentSettings.wideVane);
 
     /*
      * ******** HANDLE TARGET TEMPERATURE CHANGES ********
      */
     this->target_temperature = currentSettings.temperature;
-    ESP_LOGI(TAG, "Target temp is: %f", this->target_temperature);
+    ESP_LOGD(TAG, "Target temp is: %f", this->target_temperature);
 
     /*
      * ******** Publish state back to ESPHome. ********
@@ -772,18 +772,18 @@ optional<float> MitsubishiHeatPump::load(ESPPreferenceObject& storage) {
 }
 
 void MitsubishiHeatPump::dump_config() {
-    this->banner();
-    ESP_LOGI(TAG, "  Supports HEAT: %s", YESNO(true));
-    ESP_LOGI(TAG, "  Supports COOL: %s", YESNO(true));
-    ESP_LOGI(TAG, "  Supports AWAY mode: %s", YESNO(false));
-    ESP_LOGI(TAG, "  Saved heat: %.1f", heat_setpoint.value_or(-1));
-    ESP_LOGI(TAG, "  Saved cool: %.1f", cool_setpoint.value_or(-1));
-    ESP_LOGI(TAG, "  Saved auto: %.1f", auto_setpoint.value_or(-1));
+    ESP_LOGCONFIG(TAG, "MitsubishiHeatPump v%s", ESPMHP_VERSION);
+    ESP_LOGCONFIG(TAG, "  Baud: %d  RX pin: %d  TX pin: %d",
+            this->baud_, this->rx_pin_, this->tx_pin_);
+    ESP_LOGCONFIG(TAG, "  Saved setpoints: heat=%.1f cool=%.1f auto=%.1f",
+            heat_setpoint.value_or(NAN),
+            cool_setpoint.value_or(NAN),
+            auto_setpoint.value_or(NAN));
+    LOG_CLIMATE("", "MitsubishiHeatPump Climate", this);
 }
 
 void MitsubishiHeatPump::dump_state() {
     LOG_CLIMATE("", "MitsubishiHeatPump Climate", this);
-    ESP_LOGI(TAG, "HELLO");
 }
 
 void MitsubishiHeatPump::publish_state_if_changed() {
