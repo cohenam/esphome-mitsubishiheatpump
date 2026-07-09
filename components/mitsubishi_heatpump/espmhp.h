@@ -176,6 +176,9 @@ class MitsubishiHeatPump : public esphome::PollingComponent, public esphome::cli
         // Only publish state if it has actually changed
         void publish_state_if_changed();
 
+        // Refresh the last_* change-tracking snapshot and publish
+        void update_snapshot_and_publish_();
+
         // Retrieve the HardwareSerial pointer from friend and subclasses.
         HardwareSerial *hw_serial_;
         int baud_ = 0;

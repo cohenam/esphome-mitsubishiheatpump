@@ -414,8 +414,10 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
     }
     ESP_LOGD(TAG, "control - Was HeatPump updated? %s", YESNO(updated));
 
-    // send the update back to esphome:
-    this->publish_state();
+    // send the update back to esphome (always publish user-initiated
+    // changes, and keep the change-tracking snapshot in sync so the next
+    // callback doesn't see a phantom diff):
+    this->update_snapshot_and_publish_();
     // and the heat pump:
     hp->update();
 }
@@ -805,16 +807,19 @@ void MitsubishiHeatPump::publish_state_if_changed() {
     }
 
     if (changed) {
-        // Update tracking state
-        last_mode_ = this->mode;
-        last_action_ = this->action;
-        last_fan_mode_ = this->fan_mode;
-        last_swing_mode_ = this->swing_mode;
-        last_target_temperature_ = this->target_temperature;
-        last_current_temperature_ = this->current_temperature;
-
-        this->publish_state();
+        this->update_snapshot_and_publish_();
     }
+}
+
+void MitsubishiHeatPump::update_snapshot_and_publish_() {
+    last_mode_ = this->mode;
+    last_action_ = this->action;
+    last_fan_mode_ = this->fan_mode;
+    last_swing_mode_ = this->swing_mode;
+    last_target_temperature_ = this->target_temperature;
+    last_current_temperature_ = this->current_temperature;
+
+    this->publish_state();
 }
 
 void MitsubishiHeatPump::log_packet(byte* packet, unsigned int length, char* packetDirection) {
