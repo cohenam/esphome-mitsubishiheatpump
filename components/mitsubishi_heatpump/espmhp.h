@@ -12,7 +12,7 @@
  *
  * Requirements:
  * - https://github.com/cohenam/HeatPump
- * - ESPHome 2025.11 or greater
+ * - ESPHome 2026.2 or greater
  */
 
 #pragma once

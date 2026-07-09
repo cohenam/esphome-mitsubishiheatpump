@@ -26,7 +26,7 @@ Note that Eric's project "maintains all functionalities of (this) project", per 
 ## Requirements
 
 * [cohenam/HeatPump](https://github.com/cohenam/HeatPump) (mirror of SwiCago/HeatPump, pulled automatically)
-* ESPHome 2025.11 or greater (uses the climate feature-flag traits API and `std::optional`)
+* ESPHome 2026.2 or greater (uses `make_entity_preference`, the climate feature-flag traits API, and `std::optional`)
 
 ## Supported Microcontrollers
 
@@ -72,11 +72,11 @@ to the control
 board](https://github.com/SwiCago/HeatPump/issues/13#issuecomment-457897457)
 via CN105.
 
-### Step 2: Use ESPHome 2025.11 or higher
+### Step 2: Use ESPHome 2026.2 or higher
 
 The code in this repository tracks current ESPHome APIs (climate feature
-flags, `std::optional`, select `current_option()`) and requires ESPHome
-2025.11 or newer, loaded via
+flags, `std::optional`, select `current_option()`, entity preferences via
+`make_entity_preference`) and requires ESPHome 2026.2 or newer, loaded via
 [external components](https://esphome.io/components/external_components.html).
 
 ### Step 3: Add this repository as an external component
@@ -85,7 +85,7 @@ Add this repository to your ESPHome config:
 
 ```yaml
 external_components:
-  - source: github://geoffdavis/esphome-mitsubishiheatpump
+  - source: github://cohenam/esphome-mitsubishiheatpump
 ```
 
 #### Step 3a: Upgrading from 1.x releases
@@ -250,7 +250,7 @@ sensor:
     update_interval: 60s
 
 external_components:
-  - source: github://geoffdavis/esphome-mitsubishiheatpump
+  - source: github://cohenam/esphome-mitsubishiheatpump
 
 climate:
   - platform: mitsubishi_heatpump
@@ -342,7 +342,7 @@ sensor:
     update_interval: 60s
 
 external_components:
-  - source: github://geoffdavis/esphome-mitsubishiheatpump
+  - source: github://cohenam/esphome-mitsubishiheatpump
 
 climate:
   - platform: mitsubishi_heatpump
