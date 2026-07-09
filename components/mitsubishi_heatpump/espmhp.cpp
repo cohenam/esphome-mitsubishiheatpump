@@ -198,7 +198,7 @@ void MitsubishiHeatPump::on_vertical_swing_change(const std::string &swing) {
         hp->setVaneSetting("5");
         updated = true;
     } else {
-        ESP_LOGW(TAG, "Invalid vertical vane position %s", swing);
+        ESP_LOGW(TAG, "Invalid vertical vane position %s", swing.c_str());
     }
 
     ESP_LOGD(TAG, "Vertical vane - Was HeatPump updated? %s", YESNO(updated));
@@ -233,7 +233,7 @@ void MitsubishiHeatPump::on_horizontal_swing_change(const std::string &swing) {
         hp->setWideVaneSetting(">>");
         updated = true;
     } else {
-        ESP_LOGW(TAG, "Invalid horizontal vane position %s", swing);
+        ESP_LOGW(TAG, "Invalid horizontal vane position %s", swing.c_str());
     }
 
     ESP_LOGD(TAG, "Horizontal vane - Was HeatPump updated? %s", YESNO(updated));
@@ -432,16 +432,17 @@ void MitsubishiHeatPump::control(const climate::ClimateCall &call) {
 void MitsubishiHeatPump::hpSettingsChanged() {
     heatpumpSettings currentSettings = hp->getSettings();
 
-    if (currentSettings.power == NULL) {
+    if (currentSettings.power == NULL || currentSettings.mode == NULL ||
+        currentSettings.fan == NULL || currentSettings.vane == NULL ||
+        currentSettings.wideVane == NULL) {
         /*
-         * We should always get a valid pointer here once the HeatPump
+         * We should always get valid pointers here once the HeatPump
          * component fully initializes. If HeatPump hasn't read the settings
          * from the unit yet (hp->connect() doesn't do this, sadly), we'll need
          * to punt on the update. Likely not an issue when run in callback
          * mode, but that isn't working right yet.
          */
         ESP_LOGW(TAG, "Waiting for HeatPump to read the settings the first time.");
-        esphome::delay(10);
         return;
     }
 
@@ -829,7 +830,7 @@ void MitsubishiHeatPump::log_packet(byte* packet, unsigned int length, char* pac
     size_t pos = 0;
     size_t max_bytes = (length < MAX_PACKET_LEN) ? length : MAX_PACKET_LEN;
     for (size_t i = 0; i < max_bytes; i++) {
-        pos += sprintf(packetHex + pos, "%02X ", packet[i]);
+        pos += snprintf(packetHex + pos, sizeof(packetHex) - pos, "%02X ", packet[i]);
     }
     if (pos > 0) {
         packetHex[pos - 1] = '\0';  // Remove trailing space
