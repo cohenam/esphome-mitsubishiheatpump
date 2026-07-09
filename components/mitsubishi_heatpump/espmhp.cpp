@@ -698,6 +698,17 @@ void MitsubishiHeatPump::setup() {
         return;
     }
 
+    // Create and load the mode-specific setpoint preferences BEFORE
+    // connecting: settings callbacks fired during connect()/sync() call
+    // save() on these, and loading after connect would clobber the live
+    // setpoints the callbacks just set from unit data.
+    cool_storage = this->make_entity_preference<uint8_t>(1);
+    heat_storage = this->make_entity_preference<uint8_t>(2);
+    auto_storage = this->make_entity_preference<uint8_t>(3);
+    cool_setpoint = load(cool_storage);
+    heat_setpoint = load(heat_storage);
+    auto_setpoint = load(auto_storage);
+
     ESP_LOGCONFIG(TAG, "Initializing new HeatPump object.");
     this->hp = new HeatPump();
     this->current_temperature = NAN;
@@ -742,17 +753,6 @@ void MitsubishiHeatPump::setup() {
         this->mark_failed();
     }
 
-    // create various setpoint persistence:
-    cool_storage = global_preferences->make_preference<uint8_t>(this->get_object_id_hash() + 1);
-    heat_storage = global_preferences->make_preference<uint8_t>(this->get_object_id_hash() + 2);
-    auto_storage = global_preferences->make_preference<uint8_t>(this->get_object_id_hash() + 3);
-
-    // load values from storage:
-    cool_setpoint = load(cool_storage);
-    heat_setpoint = load(heat_storage);
-    auto_setpoint = load(auto_storage);
-
-    this->dump_config();
 }
 
 /**
@@ -761,7 +761,11 @@ void MitsubishiHeatPump::setup() {
  * TEMPERATURE_STEPs from MIN_TEMPERATURE.
  **/
 void MitsubishiHeatPump::save(float value, ESPPreferenceObject& storage) {
-    uint8_t steps = (value - ESPMHP_MIN_TEMPERATURE) / ESPMHP_TEMPERATURE_STEP;
+    if (std::isnan(value)) {
+        return;
+    }
+    value = esphome::clamp<float>(value, ESPMHP_MIN_TEMPERATURE, ESPMHP_MAX_TEMPERATURE);
+    uint8_t steps = static_cast<uint8_t>((value - ESPMHP_MIN_TEMPERATURE) / ESPMHP_TEMPERATURE_STEP);
     storage.save(&steps);
 }
 
