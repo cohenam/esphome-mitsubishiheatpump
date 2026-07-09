@@ -15,7 +15,7 @@ from esphome.const import (
     PLATFORM_ESP8266,
     PLATFORM_ESP32,
 )
-from esphome.core import CORE, coroutine
+from esphome.core import CORE
 
 AUTO_LOAD = ["climate", "select"]
 
@@ -94,8 +94,7 @@ CONFIG_SCHEMA = climate.climate_schema(MitsubishiHeatPump).extend(
 ).extend(cv.COMPONENT_SCHEMA)
 
 
-@coroutine
-def to_code(config):
+async def to_code(config):
     if CORE.is_esp8266:
         # ESPHome 2026+ doesn't link Serial. Create our own HardwareSerial instance for UART0
         cg.add_global(cg.RawStatement('static HardwareSerial espmhp_serial(UART0);'))
@@ -141,18 +140,18 @@ def to_code(config):
 
     if CONF_HORIZONTAL_SWING_SELECT in config:
         conf = config[CONF_HORIZONTAL_SWING_SELECT]
-        swing_select = yield select.new_select(conf, options=HORIZONTAL_SWING_OPTIONS)
-        yield cg.register_component(swing_select, conf)
+        swing_select = await select.new_select(conf, options=HORIZONTAL_SWING_OPTIONS)
+        await cg.register_component(swing_select, conf)
         cg.add(var.set_horizontal_vane_select(swing_select))
 
     if CONF_VERTICAL_SWING_SELECT in config:
         conf = config[CONF_VERTICAL_SWING_SELECT]
-        swing_select = yield select.new_select(conf, options=VERTICAL_SWING_OPTIONS)
-        yield cg.register_component(swing_select, conf)
+        swing_select = await select.new_select(conf, options=VERTICAL_SWING_OPTIONS)
+        await cg.register_component(swing_select, conf)
         cg.add(var.set_vertical_vane_select(swing_select))
 
-    yield cg.register_component(var, config)
-    yield climate.register_climate(var, config)
+    await cg.register_component(var, config)
+    await climate.register_climate(var, config)
     cg.add_library(
         name="HeatPump",
         repository="https://github.com/cohenam/HeatPump#5d1e146771d2f458907a855bf9d5d4b9bf5ff033",
