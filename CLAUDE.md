@@ -4,7 +4,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-Fork of geoffdavis/esphome-mitsubishiheatpump maintained for personal use. Original project is in maintenance mode with recommended replacement at [echavet/MitsubishiCN105ESPHome](https://github.com/echavet/MitsubishiCN105ESPHome).
+**DORMANT as of 2026-07-14.** The whole AC fleet migrated to ESPHome's built-in
+[`mitsubishi_cn105`](https://esphome.io/components/climate/mitsubishi_cn105.html)
+component (standard `uart` bus, 2400 8E1) — no external component is in use
+anymore. Configs live in `~/src/cohenam/homekit/esphome/config/` with the shared
+`common/heatpump-base.yaml`.
+
+This repo is kept as a fallback and feature reserve:
+- `master` — fixed/validated legacy `mitsubishi_heatpump` platform (rollback
+  target; pin commit `bd042c1`).
+- `feat/cn105-native-shim` (closed PR #4) — `mitsubishi_cn105_ex`: vane position
+  selects + per-mode setpoint persistence on top of the native component.
+  Hardware-validated (5-day soak).
+- `feat/cn105-hvac-action` (closed PR #5) — adds `hvac_action` via a vendored,
+  minimally-patched copy of the native driver (0x06 operating packet). Reviewed,
+  never hardware-tested.
+
+Fork of geoffdavis/esphome-mitsubishiheatpump (archived upstream). Alternative
+full-featured external component: [echavet/MitsubishiCN105ESPHome](https://github.com/echavet/MitsubishiCN105ESPHome).
 
 ## Build Commands
 
